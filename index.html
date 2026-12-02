@@ -10,32 +10,121 @@
 <style>
 html,body{margin:0;height:100%;background:#0B1329}
 iframe{border:0;width:100%;height:100%;background:#0B1329}
+
 #splash{
-  position:fixed;inset:0;z-index:9999;background:#0B1329;
+  position:fixed;inset:0;z-index:9999;background:#0B1329;overflow:hidden;
   display:flex;align-items:center;justify-content:center;
-  transition:opacity .5s ease;
+  transition:opacity .6s ease;
 }
 #splash.hide{opacity:0;pointer-events:none}
-#splash img{width:min(70vw,360px);height:auto}
+#net{position:absolute;inset:0;width:100%;height:100%}
+
+/* signal rings (satellite style) */
+.ring{
+  position:absolute;left:50%;top:50%;
+  width:200px;height:200px;margin:-100px 0 0 -100px;
+  border-radius:50%;border:2px solid #3b7de8;opacity:0;
+  animation:ring 3s ease-out infinite;
+}
+.ring:nth-child(2){animation-delay:1s;border-color:#1f8f1f}
+.ring:nth-child(3){animation-delay:2s}
+@keyframes ring{
+  0%{transform:scale(.6);opacity:.7}
+  100%{transform:scale(3.2);opacity:0}
+}
+
+/* logo */
+#logo{
+  position:relative;width:min(70vw,360px);height:auto;
+  opacity:0;transform:scale(.85);
+  animation:logoIn 1s ease-out .2s forwards, glow 2.4s ease-in-out 1.2s infinite;
+}
+@keyframes logoIn{to{opacity:1;transform:scale(1)}}
+@keyframes glow{
+  0%,100%{filter:drop-shadow(0 0 0 rgba(59,125,232,0))}
+  50%{filter:drop-shadow(0 0 14px rgba(59,125,232,.55))}
+}
+
+/* loading bar */
+.bar{
+  position:absolute;left:50%;bottom:12%;width:140px;height:3px;margin-left:-70px;
+  background:rgba(255,255,255,.12);border-radius:3px;overflow:hidden;
+}
+.bar::after{
+  content:"";position:absolute;top:0;left:-40%;width:40%;height:100%;
+  background:linear-gradient(90deg,#1f8f1f,#3b7de8);border-radius:3px;
+  animation:slide 1.3s ease-in-out infinite;
+}
+@keyframes slide{to{left:100%}}
+
+@media (prefers-reduced-motion:reduce){
+  .ring,.bar::after{animation:none}
+  #logo{animation:logoIn .3s forwards}
+}
 </style>
 </head>
 <body>
-<div id="splash"><img id="logo" src="icon-512.png" alt="Smart Media Network"></div>
+<div id="splash">
+  <canvas id="net"></canvas>
+  <div class="ring"></div><div class="ring"></div><div class="ring"></div>
+  <img id="logo" src="icon-512.png" alt="Smart Media Network">
+  <div class="bar"></div>
+</div>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbz9057cZiUHt4l9yc3HUud3EJ4obEICQBnbtVeGgP0WkGo-jYLkJqC7yJKiu3c453wNLA/exec"></iframe>
 <script>
-// Hide the splash when the app has loaded (minimum 1.2s, maximum 8s)
-var splash = document.getElementById('splash');
-var started = Date.now();
+// ---- Network animation (moving nodes joined by lines) ----
+(function(){
+  var c=document.getElementById('net'), ctx=c.getContext('2d'), nodes=[], raf, running=true;
+  var cols=['59,125,232','31,143,31'];
+  function size(){
+    c.width=innerWidth; c.height=innerHeight;
+    var n=Math.min(60,Math.floor(c.width*c.height/14000));
+    nodes=[];
+    for(var i=0;i<n;i++) nodes.push({
+      x:Math.random()*c.width, y:Math.random()*c.height,
+      vx:(Math.random()-.5)*.6, vy:(Math.random()-.5)*.6,
+      col:cols[i%2]
+    });
+  }
+  function draw(){
+    if(!running) return;
+    ctx.clearRect(0,0,c.width,c.height);
+    var max=130;
+    for(var i=0;i<nodes.length;i++){
+      var a=nodes[i];
+      a.x+=a.vx; a.y+=a.vy;
+      if(a.x<0||a.x>c.width) a.vx*=-1;
+      if(a.y<0||a.y>c.height) a.vy*=-1;
+      for(var j=i+1;j<nodes.length;j++){
+        var b=nodes[j], dx=a.x-b.x, dy=a.y-b.y, d=Math.sqrt(dx*dx+dy*dy);
+        if(d<max){
+          ctx.strokeStyle='rgba('+a.col+','+(0.35*(1-d/max))+')';
+          ctx.lineWidth=1;
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.stroke();
+        }
+      }
+      ctx.fillStyle='rgba('+a.col+',.85)';
+      ctx.beginPath(); ctx.arc(a.x,a.y,2.2,0,6.283); ctx.fill();
+    }
+    raf=requestAnimationFrame(draw);
+  }
+  size(); addEventListener('resize',size);
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches) draw();
+  window.stopNet=function(){running=false; cancelAnimationFrame(raf);};
+})();
+
+// ---- Hide splash when app is loaded (min 2.5s, max 9s) ----
+var splash=document.getElementById('splash'), started=Date.now();
 function hideSplash(){
   if(splash.classList.contains('hide')) return;
   splash.classList.add('hide');
-  setTimeout(function(){ splash.style.display = 'none'; }, 600);
+  setTimeout(function(){ splash.style.display='none'; if(window.stopNet) stopNet(); },700);
 }
-document.getElementById('app').addEventListener('load', function(){
-  var wait = Math.max(0, 1200 - (Date.now() - started));
-  setTimeout(hideSplash, wait + 600);
+document.getElementById('app').addEventListener('load',function(){
+  var wait=Math.max(0,2500-(Date.now()-started));
+  setTimeout(hideSplash,wait+500);
 });
-setTimeout(hideSplash, 8000);
+setTimeout(hideSplash,9000);
 
 if('serviceWorker' in navigator){navigator.serviceWorker.register('sw.js');}
 </script>

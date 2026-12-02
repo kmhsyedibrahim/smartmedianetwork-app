@@ -20,14 +20,9 @@ iframe{border:0;width:100%;height:100%;background:#0B1329}
 </style>
 </head>
 <body>
-<div id="splash"><img id="logo" src="icon-192.png" alt="Smart Media Network"></div>
+<div id="splash"><img id="logo" src="icon-512.png" alt="Smart Media Network"></div>
 <iframe id="app" src="https://script.google.com/macros/s/AKfycbz9057cZiUHt4l9yc3HUud3EJ4obEICQBnbtVeGgP0WkGo-jYLkJqC7yJKiu3c453wNLA/exec"></iframe>
 <script>
-// Start with icon-192.png, then switch to icon-512.png once it has loaded
-var big = new Image();
-big.onload = function(){ document.getElementById('logo').src = 'icon-512.png'; };
-big.src = 'icon-512.png';
-
 // Hide the splash when the app has loaded (minimum 1.2s, maximum 8s)
 var splash = document.getElementById('splash');
 var started = Date.now();
